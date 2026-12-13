@@ -25,3 +25,5 @@ Instrument sample credits and licenses: `public/samples/ATTRIBUTION.txt`
 and `public/piano/ATTRIBUTION.txt`.
 
 Built with AI assistance. Originally made in Replit, moved here in December 2026.
+
+Last test of automatic deploys: December 13, 2026.
