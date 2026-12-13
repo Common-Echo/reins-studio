@@ -1,0 +1,92 @@
+{
+  "piano": [21, 24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84, 87, 90, 93, 96, 99, 102, 105, 108],
+  "acoustic-guitar": [40, 42, 43, 45, 48, 51, 52, 55, 57, 59, 60, 63, 66, 67, 69, 72, 75, 78, 80, 82, 83],
+  "electric-guitar": [40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84],
+  "bass-guitar": [28, 31, 34, 37, 40, 43, 46, 49, 52, 55, 58, 61, 64, 67],
+  "violin": [55, 57, 60, 64, 67, 69, 72, 76, 79, 81, 84, 88, 91, 93, 96],
+  "flute": [60, 64, 69, 72, 76, 81, 84, 88, 93, 96],
+  "saxophone": [46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 68, 70, 72, 74, 76, 78, 80, 82, 84, 86, 88],
+  "trumpet": [53, 57, 60, 63, 65, 67, 70, 74, 77, 81, 84],
+  "harp": [28, 31, 35, 38, 41, 45, 48, 52, 55, 59, 62, 65, 69, 72, 76, 79, 83, 86, 89, 93, 95, 98, 101],
+  "bells": [67, 72, 79, 84, 92, 96],
+  "drums": {
+    "kick": "/samples/drums/kick.mp3",
+    "snare": "/samples/drums/snare.mp3",
+    "clap": "/samples/drums/clap.mp3",
+    "closed-hihat": "/samples/drums/closed-hihat.mp3",
+    "open-hihat": "/samples/drums/open-hihat.mp3",
+    "high-tom": "/samples/drums/high-tom.mp3",
+    "mid-tom": "/samples/drums/mid-tom.mp3",
+    "floor-tom": "/samples/drums/floor-tom.mp3",
+    "crash": "/samples/drums/crash.mp3",
+    "ride": "/samples/drums/ride.mp3"
+  },
+  "attribution": [
+    {
+      "scope": "pitched instruments: electric-guitar, bass-guitar, violin, flute, trumpet, harp",
+      "license": "CC-BY-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "source": "Tone.js Instruments sample collection",
+      "sourceUrl": "https://github.com/nbrosowsky/tonejs-instruments",
+      "sourceInfoUrl": "https://github.com/nbrosowsky/tonejs-instruments/blob/master/sample-source-info.txt",
+      "notes": "The npm packages are MIT-licensed wrappers; the upstream repository separately identifies its audio samples as CC-BY 3.0. Electric guitar and electric bass are from Karoryfer; violin, flute, trumpet, and harp are from VSO2 / Versilian Studios Community Sample Library."
+    },
+    {
+      "scope": "acoustic-guitar",
+      "license": "GPL-3.0-or-later WITH FreePats composition exception",
+      "licenseUrl": "https://freepats.zenvoid.org/licenses.html#GPL_exception",
+      "source": "FreePats FSS Steel-String Acoustic Guitar",
+      "sourceUrl": "https://freepats.zenvoid.org/Guitar/steel-acoustic-guitar.html",
+      "originalCreator": "Gary Campion / FlameStudios",
+      "notes": "Real FS Seagull steel-string acoustic guitar recordings. High-velocity WAV recordings converted to MP3. Audio may be used in musical compositions without subjecting those compositions to GPL, per the source's special exception; see ATTRIBUTION.txt."
+    },
+    {
+      "scope": "saxophone",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "FreePats Tenor Saxophone, from Versilian Community Sample Library",
+      "sourceUrl": "https://freepats.zenvoid.org/Reed/saxophone.html",
+      "notes": "Recorded tenor saxophone strong-velocity WAV notes converted to MP3; sustain loop points follow the original SFZ mapping."
+    },
+    {
+      "scope": "bells",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "creator": "Versilian Studios",
+      "source": "Versilian Community Sample Library (VCSL), Glockenspiel",
+      "sourceUrl": "https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Glockenspiel",
+      "repositoryLicenseUrl": "https://github.com/sgossner/VCSL/blob/master/LICENSE",
+      "notes": "Genuine glockenspiel loud one-shots, recorded at G4, C5, G5, C6, G#6, and C7, converted from WAV to MP3."
+    },
+    {
+      "scope": "kick, closed/open hi-hat, mid/floor tom, crash, ride",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "creator": "CM Music (CarbonMonoxideMusic)",
+      "source": "ccMixter Drum Kit Samples",
+      "sourceUrl": "https://ccmixter.org/files/CarbonMonoxideMusic/23425",
+      "notes": "Original WAV one-shots converted locally to MP3."
+    },
+    {
+      "scope": "snare and high tom",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "creator": "Henri Kähkönen (HenKonen)",
+      "source": "Sounds and Scapes 4 - Drumkit Oneshots, Freesound pack 39146",
+      "sourceUrl": "https://freesound.org/people/HenKonen/packs/39146/",
+      "soundUrls": [
+        "https://freesound.org/people/HenKonen/sounds/700822/",
+        "https://freesound.org/people/HenKonen/sounds/700841/"
+      ],
+      "notes": "The locally vendored files are Freesound's high-quality MP3 previews of the CC0 one-shots."
+    },
+    {
+      "scope": "clap",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "Free Drum Samples repository",
+      "sourceUrl": "https://github.com/Boochi44/free-drum-samples",
+      "notes": "Bounce kit clap-01 WAV converted locally to MP3; repository README identifies its samples as CC0."
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+Rein's Studio — vendored samples
+
+PITCHED SAMPLES
+The pitched MP3s (except piano, acoustic guitar, saxophone, and bells) are from the tonejs-instrument-* npm sample packages, which
+mirror the samples in https://github.com/nbrosowsky/tonejs-instruments.
+The repository's LICENSE.md states that the samples are licensed CC BY 3.0:
+https://creativecommons.org/licenses/by/3.0/
+Attribution/source listing:
+https://github.com/nbrosowsky/tonejs-instruments/blob/master/sample-source-info.txt
+
+Source instrument credits listed by the upstream project:
+- Electric guitar, electric bass: Karoryfer Samples
+  (https://www.karoryfer.com/karoryfer-samples)
+- Violin, flute, trumpet, harp: VSO2 / Versilian Studios Community
+  Sample Library (http://vis.versilstudios.net/vsco-community.html)
+
+The acoustic guitar notes are real FS Seagull steel-string guitar recordings
+by Gary Campion / FlameStudios, prepared by the FreePats project as FSS
+Steel-String Acoustic Guitar (2020-05-21):
+https://freepats.zenvoid.org/Guitar/steel-acoustic-guitar.html
+Copyright 2008 Gary Campion; modified 2016–2020 by Roberto for FreePats.
+The high-velocity WAV notes were converted to MP3. The samples are
+licensed GPL version 3 or later with the FreePats composition exception:
+https://www.gnu.org/licenses/gpl-3.0.html
+https://freepats.zenvoid.org/licenses.html#GPL_exception
+As a special exception, if you create a composition which uses these sounds,
+and mix these sounds or unaltered portions of these sounds into the
+composition, these sounds do not by themselves cause the entire composition
+as a whole to be covered by the GNU General Public License. This exception
+does not however invalidate any other reasons why the composition might be
+covered by the GNU General Public License. The original FreePats sound bank
+and its readme/source are available at the source URL above.
+
+The saxophone notes are real tenor saxophone recordings from the Versilian
+Community Sample Library, prepared by FreePats for its Tenor Saxophone bank:
+https://freepats.zenvoid.org/Reed/saxophone.html
+They are CC0 1.0; strong-velocity WAV notes were converted to MP3, with
+the bank's original sustain loop points retained in playback.
+
+The corresponding npm package metadata says MIT; that license applies to the
+package wrapper/code. The audio sample license is CC BY 3.0 as stated by the
+upstream sample repository. No package code is vendored here.
+
+Bells instrument ID now contains genuine pitched glockenspiel recordings,
+not xylophone proxies. The samples are the loud one-shots at G4, C5, G5, C6,
+G#6, and C7 from Versilian Studios' VCSL Glockenspiel collection:
+https://github.com/sgossner/VCSL/tree/master/Idiophones/Struck%20Idiophones/Glockenspiel
+The VCSL repository is CC0 1.0:
+https://github.com/sgossner/VCSL/blob/master/LICENSE
+The original files are WAV; these local files were converted to MP3.
+
+DRUM ONE-SHOTS
+- kick, closed-hihat, open-hihat, mid-tom, floor-tom, crash, ride:
+  “Drum Kit Samples” by CM Music / CarbonMonoxideMusic, ccMixter,
+  CC0 1.0 Universal:
+  https://ccmixter.org/files/CarbonMonoxideMusic/23425
+  https://creativecommons.org/publicdomain/zero/1.0/
+  Original WAV samples were converted locally to MP3.
+- snare and high-tom:
+  “Sounds and Scapes 4 - Drumkit Oneshots” by Henri Kähkönen (HenKonen),
+  Freesound pack 39146, CC0 1.0:
+  https://freesound.org/people/HenKonen/packs/39146/
+  Snare: https://freesound.org/people/HenKonen/sounds/700822/
+  High tom: https://freesound.org/people/HenKonen/sounds/700841/
+  Vendored files are the high-quality MP3 previews served by Freesound.
+- clap:
+  Bounce kit clap-01 from Boochi44/free-drum-samples, CC0 1.0 as stated in
+  that repository's README:
+  https://github.com/Boochi44/free-drum-samples
+  https://creativecommons.org/publicdomain/zero/1.0/
+  The WAV sample was converted locally to MP3.
+
+All audio files are vendored under this directory for offline use. See
+manifest.json for root MIDI note numbers, derived local paths, and machine-
+readable attribution/license metadata.

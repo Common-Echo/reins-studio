@@ -1,0 +1,6 @@
+# Settings for pnpm (this is a single app, not a multi-package workspace).
+# Only install npm package versions that have been public for at least a day.
+minimumReleaseAge: 1440
+autoInstallPeers: false
+onlyBuiltDependencies:
+  - esbuild
