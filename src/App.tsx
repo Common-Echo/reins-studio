@@ -938,12 +938,12 @@ function App() {
   };
   const releaseKey = (pointerId: number) => releaseHeld(`pointer:${pointerId}`);
 
-  if (loading) return <div className="app"><header className="topbar"><div className="brand"><div className="brand-mark"><Music2 size={18}/></div><strong className="brand-name">Rein&apos;s Studio<RibbonBow className="title-bow"/></strong></div></header><div className="zero-state"><strong>Opening your studio…</strong><span>Getting your songs ready on this device.</span></div></div>;
+  if (loading) return <div className="app"><header className="topbar"><div className="brand"><div className="brand-mark"><Music2 size={18}/></div><strong className="brand-name">Rein&apos;s Studio<RibbonBow className="title-bow"/><ReinRaccoon className="title-raccoon" decorative/></strong></div></header><div className="zero-state"><strong>Opening your studio…</strong><span>Getting your songs ready on this device.</span></div></div>;
   if (!song) return <div className="app"><div className="zero-state"><strong>Couldn't open the studio</strong><span>{error}</span><button className="btn btn-primary" onClick={() => window.location.reload()} data-testid="button-retry">Try again</button></div></div>;
 
   return <div className="app">
     <header className="topbar">
-      <div className="brand"><div className="brand-mark"><AudioLines size={20} strokeWidth={2.5}/></div><div><div className="brand-name">Rein&apos;s Studio<RibbonBow className="title-bow"/></div><div className="brand-sub">Your music space</div></div></div>
+      <div className="brand"><div className="brand-mark"><AudioLines size={20} strokeWidth={2.5}/></div><div><div className="brand-name">Rein&apos;s Studio<RibbonBow className="title-bow"/><ReinRaccoon className="title-raccoon" decorative/></div><div className="brand-sub">Your music space</div></div></div>
       <div className="song-control"><input aria-label="Song name" data-testid="input-song-name" className="song-name" value={song.name} onChange={e => changeSong(s => ({ ...s, name: e.target.value }))} onBlur={() => { if (!songRef.current?.name.trim()) changeSong(s => ({ ...s, name: 'Untitled song' })); }}/><span className="saved-indicator" data-testid="status-save">{saveState}</span></div>
       <div className="top-actions">
         <button className="btn btn-icon-mobile" onClick={() => setDialog('songs')} data-testid="button-open-songs"><FolderOpen size={16}/><span className="label-hide">My songs</span></button>
