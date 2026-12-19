@@ -8,8 +8,23 @@
   "workers_dev": true,
   "routes": [{ "pattern": "reins.common-echo.com", "custom_domain": true }],
   "compatibility_date": "2026-12-01",
+  // worker/index.js checks the sign-in at reins.common-echo.com and serves dist/ as before.
+  "main": "worker/index.js",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "vars": {
+    // Same Access sign-in as Lisa's other private apps (the "em" Access application).
+    "TEAM_DOMAIN": "curly-wind-40f8.cloudflareaccess.com, common-echo.cloudflareaccess.com",
+    "ACCESS_AUD": "ceffd03099137850dd1f11f1c4e2c02a27e5947f095c6c88b461598d4f332615",
+    "OWNER_EMAIL": "lisa@common-echo.com, lisa.sambo@yahoo.com",
+    // Who else opens Rein's Studio at reins.common-echo.com. Put the email in quotes.
+    // They must also be in the Access policy on the "em" Access app, or they never get a code.
+    "APP_ACCESS": {
+      "reins": []   // Rein
+    }
   }
 }

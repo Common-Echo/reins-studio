@@ -27,3 +27,8 @@ and `public/piano/ATTRIBUTION.txt`.
 Built with AI assistance. Originally made in Replit, moved here in December 2026.
 
 Last test of automatic deploys: December 13, 2026.
+
+## Sign-in
+At reins.common-echo.com the app opens only after a Cloudflare Access sign-in, for Lisa and the
+emails in `APP_ACCESS.reins` in `wrangler.jsonc` (`worker/index.js` checks it). The
+reins-studio.lisa-265.workers.dev address works as before, because Rein's saved songs live there.
