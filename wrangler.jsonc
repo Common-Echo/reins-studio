@@ -2,7 +2,11 @@
   // Cloudflare Worker that serves Rein's Studio as static files.
   // The name must stay "reins-studio" so the address stays
   // reins-studio.lisa-265.workers.dev (Rein's saved songs live there).
+  // It also opens at reins.common-echo.com (added on deploy). Songs saved at one
+  // address don't show at the other, so the workers.dev address stays on.
   "name": "reins-studio",
+  "workers_dev": true,
+  "routes": [{ "pattern": "reins.common-echo.com", "custom_domain": true }],
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
