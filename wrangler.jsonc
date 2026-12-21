@@ -24,7 +24,7 @@
     // Who else opens Rein's Studio at reins.common-echo.com. Put the email in quotes.
     // They must also be in the Access policy on the "Common Echo Family Apps" Access app, or they never get a code.
     "APP_ACCESS": {
-      "reins": []   // Rein
+      "reins": ["schenkreine@gmail.com"]   // Rein
     }
   }
 }
