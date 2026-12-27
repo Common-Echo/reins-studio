@@ -2,8 +2,8 @@
   // Cloudflare Worker that serves Rein's Studio as static files.
   // The name must stay "reins-studio" so the address stays
   // reins-studio.lisa-265.workers.dev (Rein's saved songs live there).
-  // It also opens at reins.common-echo.com (added on deploy). Songs saved at one
-  // address don't show at the other, so the workers.dev address stays on.
+  // It also opens at reins.common-echo.com (added on deploy), where songs follow the sign-in.
+  // Songs saved at the old address stay there, so the workers.dev address stays on.
   "name": "reins-studio",
   "workers_dev": true,
   "routes": [{ "pattern": "reins.common-echo.com", "custom_domain": true }],
@@ -16,6 +16,9 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": true
   },
+  // Songs and recordings made at reins.common-echo.com, one space per person (worker/songs.js).
+  // No database_id: Cloudflare makes the database on the first deploy and keeps using it after.
+  "d1_databases": [{ "binding": "STUDIO_DB", "database_name": "reins-studio" }],
   "vars": {
     // Same Access sign-in as Lisa's other private apps (the "Common Echo Family Apps" Access application).
     "TEAM_DOMAIN": "curly-wind-40f8.cloudflareaccess.com, common-echo.cloudflareaccess.com",

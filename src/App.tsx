@@ -4,7 +4,9 @@ import { AudioLines, Bell, ChevronDown, ChevronLeft, ChevronRight, CircleDot, Ci
 import { type Song, type Clip, type Track, type TrackEffect, type EffectType, createSong, createTrack } from './studio/model';
 import { EFFECT_GROUPS, EFFECT_DEFINITIONS } from './studio/effects';
 import { type InstrumentId, INSTRUMENTS, INSTRUMENT_RANGES, DRUM_PADS } from './studio/instruments';
-import { listSongs, saveSong, deleteSong, saveAudio } from './studio/storage';
+import { listSongs, readSong, saveSong, saveStarter, deleteSong, saveAudio, isBlank } from './studio/storage';
+import { openStudio, firstLook, startSync, sendNow, olderSongs, answerOlder, type SyncStatus } from './studio/sync';
+import { getSongs } from './studio/bring';
 import { StudioEngine } from './studio/engine';
 import { clipSourceOffset, splitClip, trimClip, MIN_CLIP_DURATION } from './studio/clipEdits';
 import { importRecording } from './studio/import';
@@ -17,7 +19,7 @@ import { clipLayout, moveRestriction, transferClip } from './studio/trackMoves';
 import { clampPlayhead, playheadScrollLeft } from './studio/playhead';
 import { usePlayheadSeek } from './hooks/use-playhead-seek';
 
-type Dialog = 'songs' | 'settings' | 'delete-song' | 'delete-clip' | 'delete-track' | 'move-clip' | null;
+type Dialog = 'songs' | 'settings' | 'delete-song' | 'delete-clip' | 'delete-track' | 'move-clip' | 'older-songs' | null;
 type ClipDrag = { clipId: string; trackId: string; x: number; y: number; lastX: number; lastY: number; scrollLeft: number; pointerType: string; start: number; moved: boolean; horizontalMoved: boolean; drop: ClipDrop | null };
 type ClipDrop = { trackId: string | null; start: number; reason: string | null };
 type Mode = 'idle' | 'playing' | 'instrument-recording' | 'voice-recording';
@@ -52,6 +54,17 @@ const nextTrackName = (song: Song, base: string) => {
   return `${base} ${number}`;
 };
 const uid = () => crypto.randomUUID();
+const syncLine = (sync: SyncStatus) => sync.problem && sync.state === 'saved' ? 'Some of this is only on this device' : ({
+  off: 'Saved on this device', saved: 'Saved to your account', working: 'Saving to your account…',
+  offline: sync.waiting ? "Saved here, sends when there's signal" : 'No signal, saved on this device',
+  'sign-in': 'Saved here, sign in to send', trouble: 'Saved here, trying your account again',
+})[sync.state];
+const syncHelp = (sync: SyncStatus) => sync.problem && sync.state === 'saved' ? sync.problem : ({
+  off: '', saved: 'These songs open on any device where you sign in.', working: 'Sending your latest changes. You can keep making music.',
+  offline: "Everything is safe on this device. It's sent to your account when there's a signal again.",
+  'sign-in': 'Your sign-in ran out. Everything is safe on this device. Sign in again to send it to your account.',
+  trouble: "Your account can't be reached right now. Everything is safe on this device, and it keeps trying.",
+})[sync.state];
 const fmt = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
 const musicLength = (song: Song) => Math.max(0, ...song.tracks.flatMap(t => t.clips.map(c => c.start + c.duration)));
 const songLength = (song: Song) => Math.max(16, ...song.tracks.flatMap(t => t.clips.map(c => c.start + c.duration + 4)));
@@ -134,6 +147,10 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [loadingSounds, setLoadingSounds] = useState(false);
   const [saveState, setSaveState] = useState('Saved');
+  const [sync, setSync] = useState<SyncStatus>({ state: 'off', waiting: 0 });
+  const [syncNotice, setSyncNotice] = useState('');
+  const [older, setOlder] = useState<Song[]>([]);
+  const [bringing, setBringing] = useState('');
   const [pressed, setPressed] = useState<number[]>([]);
   const { info, tooltip } = useControlHelp();
   const engineRef = useRef<StudioEngine | null>(null);
@@ -141,6 +158,8 @@ function App() {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const saving = useRef(0);
+  const inUse = useRef(false);
   const timelineRef = useRef<HTMLDivElement>(null);
   const bottomPanelRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
@@ -222,7 +241,8 @@ function App() {
   const persist = useCallback((value: Song) => {
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
     setSaveState('Saving…');
-    saveQueue.current = saveQueue.current.catch(() => {}).then(() => saveSong(value));
+    saving.current++;
+    saveQueue.current = saveQueue.current.catch(() => {}).then(() => saveSong(value)).finally(() => { saving.current--; });
     saveQueue.current.then(() => {
       setSongs(prev => [value, ...prev.filter(s => s.id !== value.id)]);
       if (songRef.current?.id === value.id && songRef.current.updatedAt === value.updatedAt) setSaveState('Saved');
@@ -246,12 +266,39 @@ function App() {
     engine.setMasterVolume(masterVolume);
     engineRef.current = engine;
     let mounted = true;
-    listSongs().then(async items => {
+    let stopSync = () => {};
+    const open = (next: Song) => { songRef.current = next; setSong(next); setSelectedTrack(null); setSelectedClip(null); setSaveState('Saved'); };
+    const relist = async () => { const items = await listSongs(); if (mounted) setSongs(items); return items; };
+    const keepInStep = async (followsSignIn: boolean) => {
+      stopSync = startSync({
+        busy: id => songRef.current?.id === id && (inUse.current || !!saveTimer.current || saving.current > 0 || !!dragRef.current || !!trimRef.current),
+        show: next => { if (songRef.current?.id === next.id) { songRef.current = next; setSong(next); } },
+        becameCopy: (from, copy) => { if (songRef.current?.id === from) { songRef.current = copy; setSong(copy); } },
+        closed: id => { void relist().then(async items => {
+          if (!mounted || songRef.current?.id !== id) return;
+          if (!items.length) { const fresh = createSong('My first song'); await saveStarter(fresh); if (!mounted) return; items = [fresh]; setSongs(items); }
+          open(items[0]);
+        }); },
+        listChanged: () => { void relist(); },
+        notice: setSyncNotice,
+        status: setSync,
+      });
+      if (!followsSignIn) return;
+      const before = await olderSongs();
+      if (!mounted) return;
+      setOlder(before.songs);
+      if (before.songs.length && !before.answered) setDialog('older-songs');
+    };
+    openStudio().then(async followsSignIn => {
+      await firstLook().catch(err => { console.warn(err); });
+      return followsSignIn;
+    }).then(async followsSignIn => {
+      const items = await listSongs();
       if (!mounted) return;
       const ordered = [...items].sort((a, b) => b.updatedAt - a.updatedAt);
       if (!ordered.length) {
         const fresh = createSong('My first song');
-        await saveSong(fresh);
+        await saveStarter(fresh);
         if (!mounted) return;
         setSongs([fresh]);
         songRef.current = fresh;
@@ -262,9 +309,11 @@ function App() {
         setSong(ordered[0]);
       }
       setLoading(false);
+      await keepInStep(followsSignIn);
     }).catch(err => { if (mounted) { setError(`Couldn't open your songs: ${String(err)}`); setLoading(false); } });
     return () => {
       mounted = false;
+      stopSync();
       if (saveTimer.current) { clearTimeout(saveTimer.current); if (songRef.current) void saveSong(songRef.current); }
       heldNotes.current.forEach(note => { note.ended = true; note.release?.(); });
       heldNotes.current.clear();
@@ -277,6 +326,18 @@ function App() {
       engineRef.current = null;
     };
   }, []);
+
+  inUse.current = mode !== 'idle' || !!busy;
+  useEffect(() => {
+    // Phones often put a page away without warning, so the last change is saved right then.
+    const putAway = () => {
+      if (!document.hidden) return;
+      if (saveTimer.current && songRef.current) void persist(songRef.current).catch(() => {});
+      void saveQueue.current.catch(() => {}).then(sendNow);
+    };
+    document.addEventListener('visibilitychange', putAway);
+    return () => document.removeEventListener('visibilitychange', putAway);
+  }, [persist]);
 
   const changeMasterVolume = (value: number) => {
     setMasterVolume(value);
@@ -579,10 +640,35 @@ function App() {
     return () => window.removeEventListener('keydown', onShortcut);
   }, []);
 
-  const selectSong = async (next: Song) => {
+  const answerOlderSongs = async (add: boolean) => {
+    setDialog(null);
+    try {
+      await answerOlder(add);
+      if (!add) return;
+      setOlder([]);
+      const items = await listSongs();
+      setSongs(items);
+      const newest = items.find(item => !isBlank(item));
+      if (newest && songRef.current && isBlank(songRef.current)) await selectSong(newest);
+      setSyncNotice('Your songs are in, and on their way to your account.');
+    } catch (err) { setError(`Could not add the songs: ${String(err)}`); }
+  };
+  const bringSongs = async () => {
+    setBringing('Waiting for the other page…');
+    try {
+      const { added, already } = await getSongs();
+      const items = await listSongs();
+      setSongs(items);
+      if (added && songRef.current && isBlank(songRef.current) && !isBlank(items[0])) await selectSong(items[0]);
+      setBringing(added ? `Brought in ${added} ${added === 1 ? 'song' : 'songs'}.${already ? ` ${already} ${already === 1 ? 'was' : 'were'} here already.` : ''}`
+        : already ? 'Every song from there is here already.' : 'There are no songs at the old address on this device.');
+    } catch (err) { setBringing(err instanceof Error ? err.message : String(err)); }
+  };
+  const selectSong = async (choice: Song) => {
     if (mode !== 'idle') await stop();
     releaseAll();
     if (saveTimer.current && songRef.current) { clearTimeout(saveTimer.current); saveTimer.current = null; await persist(songRef.current).catch(() => {}); }
+    const next = await readSong(choice.id).catch(() => undefined) ?? choice; // it may have changed on another device
     songRef.current = next;
     setSong(next);
     setSelectedTrack(null);
@@ -617,7 +703,7 @@ function App() {
       if (remaining.length) await selectSong(remaining[0]);
       else {
         const fresh = createSong('My first song');
-        await saveSong(fresh);
+        await saveStarter(fresh);
         setSongs([fresh]); songRef.current = fresh; setSong(fresh);
         setSelectedTrack(null); setSelectedClip(null);
       }
@@ -938,16 +1024,16 @@ function App() {
   };
   const releaseKey = (pointerId: number) => releaseHeld(`pointer:${pointerId}`);
 
-  if (loading) return <div className="app"><header className="topbar"><div className="brand"><div className="brand-mark"><Music2 size={18}/></div><strong className="brand-name">Rein&apos;s Studio<RibbonBow className="title-bow"/><ReinRaccoon className="title-raccoon" decorative/></strong></div></header><div className="zero-state"><strong>Opening your studio…</strong><span>Getting your songs ready on this device.</span></div></div>;
+  if (loading) return <div className="app"><header className="topbar"><div className="brand"><div className="brand-mark"><Music2 size={18}/></div><strong className="brand-name">Rein&apos;s Studio<RibbonBow className="title-bow"/><ReinRaccoon className="title-raccoon" decorative/></strong></div></header><div className="zero-state"><strong>Opening your studio…</strong><span>Getting your songs ready.</span></div></div>;
   if (!song) return <div className="app"><div className="zero-state"><strong>Couldn't open the studio</strong><span>{error}</span><button className="btn btn-primary" onClick={() => window.location.reload()} data-testid="button-retry">Try again</button></div></div>;
 
   return <div className="app">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><AudioLines size={20} strokeWidth={2.5}/></div><div><div className="brand-name">Rein&apos;s Studio<RibbonBow className="title-bow"/><ReinRaccoon className="title-raccoon" decorative/></div><div className="brand-sub">Your music space</div></div></div>
-      <div className="song-control"><input aria-label="Song name" data-testid="input-song-name" className="song-name" value={song.name} onChange={e => changeSong(s => ({ ...s, name: e.target.value }))} onBlur={() => { if (!songRef.current?.name.trim()) changeSong(s => ({ ...s, name: 'Untitled song' })); }}/><span className="saved-indicator" data-testid="status-save">{saveState}</span></div>
+      <div className="song-control"><input aria-label="Song name" data-testid="input-song-name" className="song-name" value={song.name} onChange={e => changeSong(s => ({ ...s, name: e.target.value }))} onBlur={() => { if (!songRef.current?.name.trim()) changeSong(s => ({ ...s, name: 'Untitled song' })); }}/><span className="saved-indicator" data-testid="status-save">{saveState === 'Saved' && sync.state !== 'off' ? syncLine(sync) : saveState}</span></div>
       <div className="top-actions">
         <button className="btn btn-icon-mobile" onClick={() => setDialog('songs')} data-testid="button-open-songs"><FolderOpen size={16}/><span className="label-hide">My songs</span></button>
-        <button className="btn btn-icon-mobile" onClick={() => { void persist(song); setStatus('Song saved on this device.'); }} data-testid="button-save-song"><Save size={16}/><span className="label-hide">Save</span></button>
+        <button className="btn btn-icon-mobile" onClick={() => { void persist(song); setStatus(sync.state === 'off' ? 'Song saved on this device.' : 'Song saved.'); sendNow(); }} data-testid="button-save-song"><Save size={16}/><span className="label-hide">Save</span></button>
         <button className="btn btn-icon" aria-label="Settings" title="Settings" onClick={() => setDialog('settings')} data-testid="button-settings"><Settings2 size={18}/></button>
       </div>
     </header>
@@ -1073,9 +1159,10 @@ function App() {
         </div>
       </div></>}
     </div>, document.body)}
-    <footer className="status-bar"><span className={error ? 'status-error' : ''} data-testid="status-message">{error || (loadingSounds || busy === 'loading sounds...' ? 'loading sounds...' : status)}</span><span>Saved on this device</span></footer>
+    <footer className="status-bar"><span className={error ? 'status-error' : ''} data-testid="status-message">{error || (loadingSounds || busy === 'loading sounds...' ? 'loading sounds...' : status)}</span><span data-testid="status-account">{syncLine(sync)}</span></footer>
     {moveNotice && dialog !== 'move-clip' && <div className="clip-move-notice" role="status" data-testid="clip-move-notice">{moveNotice}</div>}
     {undoRemoved && <div className="undo-toast" role="status" data-testid="toast-track-removed">Track removed <span aria-hidden="true">·</span> <button type="button" onClick={undoRemoveTrack} data-testid="button-undo-remove-track">Undo</button></div>}
+    {syncNotice && <div className="sync-notice" role="status" data-testid="notice-sync"><span>{syncNotice}</span><button type="button" onClick={() => setSyncNotice('')} data-testid="button-close-sync-notice">Got it</button></div>}
     {busy && <div className="busy" role="status" data-testid="status-busy">{busy}</div>}
     {instrumentPicker && <div className="overlay" onClick={() => setInstrumentPicker(false)}><div className="dialog instrument-picker" role="dialog" aria-modal="true" aria-label="Choose an instrument" onClick={e => e.stopPropagation()}><div className="dialog-head"><div><h2>Pick your sound</h2><p>Which instrument will play this track?</p></div><button className="dialog-close" aria-label="Close instrument picker" onClick={() => setInstrumentPicker(false)} data-testid="button-close-instrument-picker"><X size={17}/></button></div><div className="instrument-grid">{instruments.map(item => <button key={item.id} className="instrument-choice" onClick={() => addTrack('piano', item.id)} data-testid={`button-instrument-${item.id}`}><item.icon size={24} strokeWidth={1.8}/><span>{item.name}</span></button>)}</div></div></div>}
     {tip && <div className="overlay" onClick={() => setTip(false)}><div className="dialog" onClick={e => e.stopPropagation()}><div className="dialog-head"><div><h2>A quick recording tip</h2><p>Your microphone is ready.</p></div><button className="dialog-close" aria-label="Close tip" onClick={() => setTip(false)} data-testid="button-close-tip"><X size={17}/></button></div><div className="tip tip-with-raccoon"><ReinRaccoon/><span>For the cleanest recording, use wired or USB-C headphones.</span></div><div className="dialog-actions"><button className="btn btn-primary" onClick={() => setTip(false)} data-testid="button-dismiss-tip">Got it</button></div></div></div>}
@@ -1103,16 +1190,21 @@ function App() {
     </div></div>}
     {infoEffect && <div className="overlay effect-info-overlay" onClick={() => setEffectInfo(null)}><div className="dialog effect-info-dialog" role="dialog" aria-modal="true" aria-label={`About ${EFFECT_DEFINITIONS[infoEffect.type].name}`} data-testid={`info-effect-${infoEffect.id}`} onClick={e => e.stopPropagation()}><div className="dialog-head"><div><h2>{EFFECT_DEFINITIONS[infoEffect.type].name}</h2><p>What this effect does</p></div><button className="dialog-close" aria-label="Close effect explanation" onClick={() => setEffectInfo(null)} data-testid="button-close-effect-info"><X size={17}/></button></div><p>{EFFECT_DEFINITIONS[infoEffect.type].explanation}</p><strong>What it sounds like</strong><p>{EFFECT_DEFINITIONS[infoEffect.type].soundsLike}</p><strong>When to try it</strong><p>{EFFECT_DEFINITIONS[infoEffect.type].whenToUse}</p><button className="btn btn-primary" onClick={() => setEffectInfo(null)}>Got it</button></div></div>}
     {dialog && <div className="overlay" onClick={() => setDialog(null)}><div className={`dialog ${dialog === 'songs' ? 'wide' : ''}`} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
-      <div className="dialog-head"><div><h2>{dialog === 'move-clip' ? 'Move to track' : dialog === 'songs' ? 'My songs' : dialog === 'settings' ? 'Settings' : dialog === 'delete-song' ? 'Delete this song?' : dialog === 'delete-track' ? 'Remove this track?' : 'Delete this clip?'}</h2><p>{dialog === 'move-clip' ? 'Choose a track. Timing and trims stay the same.' : dialog === 'songs' ? 'Music saved on this device.' : dialog === 'settings' ? 'Fine-tune your recording setup.' : dialog === 'delete-track' ? 'You can undo this right after removing it.' : 'This cannot be undone.'}</p></div><button className="dialog-close" aria-label="Close dialog" onClick={() => setDialog(null)} data-testid="button-close-dialog"><X size={17}/></button></div>
+      <div className="dialog-head"><div><h2>{dialog === 'move-clip' ? 'Move to track' : dialog === 'songs' ? 'My songs' : dialog === 'settings' ? 'Settings' : dialog === 'delete-song' ? 'Delete this song?' : dialog === 'delete-track' ? 'Remove this track?' : dialog === 'older-songs' ? 'Songs already on this device' : 'Delete this clip?'}</h2><p>{dialog === 'move-clip' ? 'Choose a track. Timing and trims stay the same.' : dialog === 'songs' ? (sync.state === 'off' ? 'Music saved on this device.' : syncLine(sync)) : dialog === 'older-songs' ? 'They were made before songs followed your sign-in.' : dialog === 'settings' ? 'Fine-tune your recording setup.' : dialog === 'delete-track' ? 'You can undo this right after removing it.' : 'This cannot be undone.'}</p></div><button className="dialog-close" aria-label="Close dialog" onClick={() => setDialog(null)} data-testid="button-close-dialog"><X size={17}/></button></div>
       {dialog === 'move-clip' && activeClip && activeClipTrack && <>
         {moveNotice && <p className="move-track-reason" role="status" data-testid="clip-move-notice">{moveNotice}</p>}
         <div className="move-track-list">{song.tracks.map(track => <button type="button" key={track.id} className="move-track-option" disabled={track.id === activeClipTrack.id} data-testid={`move-to-track-${track.id}`} onClick={() => {
           if (commitClipMove(activeClipTrack.id, activeClip.id, track.id)) setDialog(null);
         }}><strong>{track.name}</strong><small>{track.id === activeClipTrack.id ? 'Current track' : track.type === 'audio' ? 'Voice / imported audio' : instrumentName(track.instrument)}{moveRestriction(activeClip, track) ? ' · Not compatible' : ''}</small></button>)}</div>
       </>}
-      {dialog === 'songs' && <><div className="song-list">{songs.map(item => <div className={`song-row ${item.id === song.id ? 'current' : ''}`} key={item.id}><button className="song-open" onClick={() => void selectSong(item)} data-testid={`button-open-song-${item.id}`}><strong>{item.name || 'Untitled song'} {item.id === song.id ? '· Open' : ''}</strong><small>{item.tracks.length} {item.tracks.length === 1 ? 'track' : 'tracks'} · Updated {new Date(item.updatedAt).toLocaleDateString()}</small></button>{item.id === song.id && <button className="btn btn-small btn-danger" aria-label="Delete current song" onClick={() => setDialog('delete-song')} data-testid="button-delete-song"><Trash2 size={15}/></button>}</div>)}</div><div className="dialog-actions"><button className="btn btn-primary" onClick={() => void newSong()} data-testid="button-new-song"><Plus size={16}/> New song</button></div></>}
-       {dialog === 'settings' && <><label className="field">Voice recording delay (milliseconds)<input type="number" min="-1000" max="1000" step="10" value={voiceDelay} onChange={e => { const n = Math.max(-1000, Math.min(1000, Number(e.target.value) || 0)); setVoiceDelay(n); localStorage.setItem('rein-voice-delay', String(n)); }} data-testid="input-voice-delay"/><span className="field-hint">Adjust if your voice sounds a little early or late beside your music. Start at 0 ms.</span></label><a className="field-hint" href={`${import.meta.env.BASE_URL}samples/ATTRIBUTION.txt`} target="_blank" rel="noopener noreferrer">Instrument sound credits and licenses</a><div className="dialog-actions"><button className="btn btn-primary" onClick={() => setDialog(null)} data-testid="button-done-settings">Done</button></div></>}
-      {dialog === 'delete-song' && <><div className="tip">“{song.name}” and all its tracks will be removed from your song list.</div><div className="dialog-actions"><button className="btn" onClick={() => setDialog('songs')} data-testid="button-cancel-delete-song">Cancel</button><button className="btn btn-danger" onClick={() => void removeSong()} data-testid="button-confirm-delete-song">Delete song</button></div></>}
+      {dialog === 'older-songs' && <><p className="older-ask">Are these yours? Add them, and they'll open on any device where you sign in.</p><ul className="older-list">{older.map(item => <li key={item.id}>{item.name || 'Untitled song'}</li>)}</ul><div className="dialog-actions"><button className="btn" onClick={() => void answerOlderSongs(false)} data-testid="button-older-leave">Leave them out</button><button className="btn btn-primary" onClick={() => void answerOlderSongs(true)} data-testid="button-older-add">Add them to mine</button></div></>}
+      {dialog === 'songs' && <>{sync.state !== 'off' && <div className="tip sync-tip" data-testid="text-sync-help"><span>{syncHelp(sync)}</span>{sync.state === 'sign-in' && <button className="btn btn-small" onClick={() => window.location.reload()} data-testid="button-sign-in-again">Sign in again</button>}</div>}<div className="song-list">{songs.map(item => <div className={`song-row ${item.id === song.id ? 'current' : ''}`} key={item.id}><button className="song-open" onClick={() => void selectSong(item)} data-testid={`button-open-song-${item.id}`}><strong>{item.name || 'Untitled song'} {item.id === song.id ? '· Open' : ''}</strong><small>{item.tracks.length} {item.tracks.length === 1 ? 'track' : 'tracks'} · Updated {new Date(item.updatedAt).toLocaleDateString()}</small></button>{item.id === song.id && <button className="btn btn-small btn-danger" aria-label="Delete current song" onClick={() => setDialog('delete-song')} data-testid="button-delete-song"><Trash2 size={15}/></button>}</div>)}</div><div className="dialog-actions"><button className="btn btn-primary" onClick={() => void newSong()} data-testid="button-new-song"><Plus size={16}/> New song</button></div></>}
+       {dialog === 'settings' && <><label className="field">Voice recording delay (milliseconds)<input type="number" min="-1000" max="1000" step="10" value={voiceDelay} onChange={e => { const n = Math.max(-1000, Math.min(1000, Number(e.target.value) || 0)); setVoiceDelay(n); localStorage.setItem('rein-voice-delay', String(n)); }} data-testid="input-voice-delay"/><span className="field-hint">Adjust if your voice sounds a little early or late beside your music. Start at 0 ms.</span></label>{sync.state !== 'off' && <div className="field older-tools"><span>Songs from before</span>
+        {older.length > 0 && <button className="btn btn-small" onClick={() => setDialog('older-songs')} data-testid="button-older-songs">{older.length} {older.length === 1 ? 'song' : 'songs'} left out on this device</button>}
+        <button className="btn btn-small" onClick={() => void bringSongs()} data-testid="button-bring-songs">Bring songs from the old address</button>
+        <span className="field-hint" role="status" data-testid="text-bringing">{bringing || "For songs made in this browser at reins-studio.lisa-265.workers.dev. It opens that page for a moment, and nothing there changes."}</span></div>}
+        <a className="field-hint" href={`${import.meta.env.BASE_URL}samples/ATTRIBUTION.txt`} target="_blank" rel="noopener noreferrer">Instrument sound credits and licenses</a><div className="dialog-actions"><button className="btn btn-primary" onClick={() => setDialog(null)} data-testid="button-done-settings">Done</button></div></>}
+      {dialog === 'delete-song' && <><div className="tip">“{song.name}” and all its tracks will be removed from your song list{sync.state === 'off' ? '' : ' on every device'}.</div><div className="dialog-actions"><button className="btn" onClick={() => setDialog('songs')} data-testid="button-cancel-delete-song">Cancel</button><button className="btn btn-danger" onClick={() => void removeSong()} data-testid="button-confirm-delete-song">Delete song</button></div></>}
       {dialog === 'delete-track' && <><div className="tip">“{trackToRemove?.name}” and all its clips will be removed.</div><div className="dialog-actions"><button className="btn" onClick={() => { setRemoveTrackId(null); setDialog(null); }} data-testid="button-cancel-delete-track">Cancel</button><button className="btn btn-danger" disabled={!trackToRemove} onClick={confirmRemoveTrack} data-testid="button-confirm-delete-track">Remove</button></div></>}
       {dialog === 'delete-clip' && <><div className="tip">Remove this take from the timeline?</div><div className="dialog-actions"><button className="btn" onClick={() => setDialog(null)} data-testid="button-cancel-delete-clip">Cancel</button><button className="btn btn-danger" onClick={() => { changeSong(s => ({ ...s, tracks: s.tracks.map(t => ({ ...t, clips: t.clips.filter(c => c.id !== selectedClip) })) })); setSelectedClip(null); setDialog(null); }} data-testid="button-confirm-delete-clip">Delete clip</button></div></>}
     </div></div>}

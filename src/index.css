@@ -787,3 +787,10 @@ button:focus-visible, input:focus-visible { outline-color: #af3d89; }
   .clip-tools .btn { min-height: 43px; }
   .clip-tools .btn-danger { margin-left: auto; }
 }
+/* Songs that follow the sign-in */
+.sync-notice { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 45; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(460px, calc(100vw - 24px)); padding: 11px 12px 11px 16px; border-radius: 12px; background: #673557; color: #fff9fc; box-shadow: 0 8px 24px #4e2a4640; font-size: 13px; line-height: 1.4; }
+.sync-notice button { flex: none; min-height: 40px; padding: 0 13px; border: 1px solid #e9b7d1; border-radius: 8px; background: #fff2f8; color: #873964; font-weight: 800; }
+.sync-tip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.older-ask { margin: 0 0 8px; font-size: 13px; color: #542c4b; }
+.older-list { margin: 0; padding: 0 0 0 18px; max-height: 220px; overflow: auto; list-style: disc; font-size: 13px; font-weight: 700; color: #542c4b; }
+.older-tools { align-items: flex-start; margin-bottom: 14px; }

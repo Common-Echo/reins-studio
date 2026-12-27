@@ -1,4 +1,4 @@
-const CACHE = 'rein-studio-v17';
+const CACHE = 'rein-studio-v18';
 const BASE = new URL('./', self.registration.scope);
 const local = path => new URL(path, BASE).toString();
 const essentials = ['','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','effects-dynamics.js','piano/C2.mp3','piano/C3.mp3','piano/C4.mp3','piano/C5.mp3','piano/C6.mp3'];
@@ -40,6 +40,8 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== BASE.origin) return;
+  // Song saving and Cloudflare's sign-in always go straight to the network, and are never kept here.
+  if (/^\/(api|cdn-cgi)\//.test(new URL(event.request.url).pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     // A cached HTML shell can otherwise keep a phone on the old app indefinitely.

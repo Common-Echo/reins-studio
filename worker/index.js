@@ -1,15 +1,27 @@
 // Rein's Studio. The app itself is the built files in dist/.
 // At reins.common-echo.com it opens only after a Cloudflare Access sign-in (one-time code),
 // for Lisa (OWNER_EMAIL) and the emails in APP_ACCESS.reins (wrangler.jsonc).
+// Songs and recordings made there follow the person's sign-in to any device (worker/songs.js).
 // The old reins-studio.lisa-265.workers.dev address is left as it was, because Rein's saved songs live there.
+
+import { songsApi } from './songs.js';
 
 const PRIVATE_HOST = 'reins.common-echo.com';
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const isApi = url.pathname.startsWith('/api/');
     if (url.hostname.toLowerCase() === PRIVATE_HOST) {
       const who = await signedIn(request, env);
+      // The studio asks for songs in the background, so it needs a plain answer instead of a page.
+      if (isApi) {
+        const [status, error] = who === 'not-set-up' ? [503, 'Not set up'] : !who ? [401, 'Please sign in']
+          : !owners(env).includes(who) && !allowed(env, 'reins').includes(who) ? [403, 'Not on the list'] : [];
+        if (status) return new Response(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+        // Lisa's addresses share one space. Anyone else has their own.
+        return songsApi(url, request, env, owners(env).includes(who) ? 'lisa' : who);
+      }
       if (who === 'not-set-up') return page(503, "Rein's Studio", 'This app is still being set up. Check back soon.');
       if (!who) return page(403, "Rein's Studio", 'Please sign in to open this app.');
       if (!owners(env).includes(who) && !allowed(env, 'reins').includes(who)) {
@@ -21,6 +33,7 @@ export default {
       out.headers.set('X-Robots-Tag', 'noindex, nofollow');
       return out;
     }
+    if (isApi) return new Response('{"error":"Not found"}', { status: 404, headers: { 'content-type': 'application/json' } });
     return env.ASSETS.fetch(request);
   },
 };
